@@ -28,7 +28,6 @@ issue поддерживается в актуальном состоянии м
 - Монорепо `infra` хранит gitlinks (mode 160000) всех субмодулей.
 - Отдельные репозитории `beartrando/*`: все сервисы, `proto`, `make`, `shared/*`,
   `docs/context`, `docs/wiki`, `docs/workflow`.
-- Список репо для git-операций: `GIT_SERVICES` + `GIT_EXTRA_REPOS` (make/git.mk).
 
 ## Конвенции git
 

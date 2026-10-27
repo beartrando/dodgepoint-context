@@ -16,8 +16,6 @@
 
 - `make install`: `git submodule update --init --recursive` **закомментирован** — субмодули
   нужно инициализировать вручную.
-- `make install`: цикл `for s in $(FRONT_SERVICES)` — переменная не определена
-  (есть только `FLUTTER_SERVICES`), поэтому `env-generate` для front не выполняется.
 - `make install-deploy`: путь `$(SERVICE_DIR)/.env.$$service` не содержит имя сервиса
   (вероятно, должно быть `$(SERVICE_DIR)/$$service/.env`).
 - `make migrate` внутри контейнера: `docker compose exec -w ... npx prisma migrate dev` —
