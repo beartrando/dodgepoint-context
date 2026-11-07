@@ -29,7 +29,7 @@
   (`xpack.security.enabled=false`), Kibana поднимается после healthy ES. Порт наружу
   закомментирован; доступ из сервисов по имени `elasticsearch`.
 - Volumes: `postgres_data`, `kafka_data`, `elasticsearch_data`. Сеть `backend` (bridge).
-- Контейнеры: `ttt-<service>`; команда dev: `pnpm dlx turbo run dev --parallel --filter <svc>`;
+- Контейнеры: `tic-tac-toe-<service>`; команда dev: `pnpm dlx turbo run dev --parallel --filter <svc>`;
   монтируются `src/` и `package.json` сервиса.
 
 ## Взаимодействие
