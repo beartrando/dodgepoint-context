@@ -7,7 +7,7 @@
   как неинициализированные (`-`), хотя файлы на месте. `docs/wiki` — классический субмодуль
   (gitfile → `.git/modules/docs/wiki`).
 - Расхождение регистрации `docs/context`: в `.gitmodules` — `submodule.context`,
-  url `git@github.com:beartrando/tic-tac-toe-context.git`; в `.git/config` —
+  url `git@github.com:beartrando/dodgepoint-context.git`; в `.git/config` —
   `submodule.docs/context`, url `git@github.com:beartrando/context.git`.
   `git submodule update --init docs/context` отработает некорректно.
 - `services/postgres` и `services/pgbouncer` — просто конфиги в монорепо, не сервисы и не субмодули.

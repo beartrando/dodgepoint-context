@@ -1,6 +1,6 @@
 # Context — рабочий контекст AI-агента
 
-Долговременный рабочий контекст для проекта tic-tac-toe (монорепо `infra`).
+Долговременный рабочий контекст для проекта dodgepoint (монорепо `infra`).
 
 ## Как пользоваться
 
@@ -15,10 +15,11 @@
 - `build-and-deploy.md` — сборка, запуск, миграции, тесты, k8s, CI/CD
 - `workflow-and-git.md` — workflow AI-агента, конвенции git, make-команды для git
 - `gotchas.md` — обнаруженные особенности и баги, влияющие на работу
+- `dodgepoint-migration.md` — исследование перед миграцией Tic-Tac-Toe → Dodgepoint (потоки, контракты, риски)
 
 ## Сопутствующие репозитории (субмодули)
 
 - `docs/workflow` (beartrando/workflow) — процесс разработки, этапы 0.0–5
-- `docs/wiki` (beartrando/tic-tac-toe-wiki) — соглашения и понятия
-- `proto` (beartrando/tic-tac-toe-proto) — protobuf-контракты
+- `docs/wiki` (beartrando/dodgepoint-wiki) — соглашения и понятия
+- `proto` (beartrando/dodgepoint-proto) — protobuf-контракты
 - `make` (beartrando/make) — make-скрипты проекта

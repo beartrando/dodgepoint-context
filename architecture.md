@@ -10,16 +10,16 @@
 
 | сервис | репозиторий | зависимости (docker-compose) | порты | ответственность |
 |---|---|---|---|---|
-| gateway | tic-tac-toe-gateway | — | HTTP 9090, gRPC 50051 | единый вход; HTTP API, прокси, агрегация health |
-| auth | tic-tac-toe-auth | kafka, pgbouncer | gRPC 50051 | сессии/токены: Logout, RefreshTokens, AnonymousSignIn, Get |
-| profile | tic-tac-toe-profile | kafka, pgbouncer | 50051 | профили: GetByUser, Get, GetOrCreate |
-| orchestration | tic-tac-toe-orchestration | kafka, pgbouncer | 50051 | оркестрация сценариев, rpc Proxy |
-| battle | tic-tac-toe-battle | kafka, pgbouncer | 50051 | бои: Get, GetMany, Leave |
-| engine | tic-tac-toe-engine | kafka, pgbouncer, redis | 50051 | движок игры, bidi-стрим BattleChannel |
-| matchmaking | tic-tac-toe-matchmaking | kafka, pgbouncer | 50051 | баттлы: Init (создание/join, матчинг), владеет battles в БД matchmaking (issue #75, выделен из battle) |
-| bot | tic-tac-toe-bot | pgbouncer | 50051 | бот-игрок |
-| streaming | tic-tac-toe-streaming | — | HTTP 8080 | стриминг данных клиентам |
-| front | tic-tac-toe-front | — | — | Flutter-клиент |
+| gateway | dodgepoint-gateway | — | HTTP 9090, gRPC 50051 | единый вход; HTTP API, прокси, агрегация health |
+| auth | dodgepoint-auth | kafka, pgbouncer | gRPC 50051 | сессии/токены: Logout, RefreshTokens, AnonymousSignIn, Get |
+| profile | dodgepoint-profile | kafka, pgbouncer | 50051 | профили: GetByUser, Get, GetOrCreate |
+| orchestration | dodgepoint-orchestration | kafka, pgbouncer | 50051 | оркестрация сценариев, rpc Proxy |
+| battle | dodgepoint-battle | kafka, pgbouncer | 50051 | бои: Get, GetMany, Leave |
+| engine | dodgepoint-engine | kafka, pgbouncer, redis | 50051 | движок игры, bidi-стрим BattleChannel |
+| matchmaking | dodgepoint-matchmaking | kafka, pgbouncer | 50051 | баттлы: Init (создание/join, матчинг), владеет battles в БД matchmaking (issue #75, выделен из battle) |
+| bot | dodgepoint-bot | pgbouncer | 50051 | бот-игрок |
+| streaming | dodgepoint-streaming | — | HTTP 8080 | стриминг данных клиентам |
+| front | dodgepoint-front | — | — | Flutter-клиент |
 
 ## Инфраструктура (docker-compose)
 
@@ -29,7 +29,7 @@
   (`xpack.security.enabled=false`), Kibana поднимается после healthy ES. Порт наружу
   закомментирован; доступ из сервисов по имени `elasticsearch`.
 - Volumes: `postgres_data`, `kafka_data`, `elasticsearch_data`. Сеть `backend` (bridge).
-- Контейнеры: `tic-tac-toe-<service>`; команда dev: `pnpm dlx turbo run dev --parallel --filter <svc>`;
+- Контейнеры: `dodgepoint-<service>`; команда dev: `pnpm dlx turbo run dev --parallel --filter <svc>`;
   монтируются `src/` и `package.json` сервиса.
 
 ## Взаимодействие
@@ -74,7 +74,7 @@ src/
 В корневом `pnpm-workspace.yaml` все `@shared/*` зафиксированы как `workspace:*`
 (override'ы внутри субмодулей игнорируются).
 
-## proto-контракты (`proto/`, репозиторий tic-tac-toe-proto)
+## proto-контракты (`proto/`, репозиторий dodgepoint-proto)
 
 `auth.proto`, `battle.proto`, `engine.proto`, `matchmaking.proto`, `orchestration.proto`, `profile.proto`,
 `streaming.proto`, `common/{empty,ping,health,error,response,key_value}.proto`.
