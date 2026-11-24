@@ -19,7 +19,7 @@
 
 ## Сопутствующие репозитории (субмодули)
 
-- `docs/workflow` (beartrando/workflow) — процесс разработки, этапы 0.0–5
+- `docs/workflow` (beartrando/workflow) — архитектурные подходы проекта, образец для новых проектов
 - `docs/wiki` (beartrando/dodgepoint-wiki) — соглашения и понятия
 - `proto` (beartrando/dodgepoint-proto) — protobuf-контракты
 - `make` (beartrando/make) — make-скрипты проекта

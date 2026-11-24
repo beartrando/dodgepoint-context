@@ -69,6 +69,66 @@ streaming ─Kafka bot.connecting-request─▶ bot (подключается к
 - Основа клиента для Dodgepoint **не выбрана** (решение пользователя, 2026-11-24): либо развивать
   текущий прототип, либо взять исходный проект, из которого прототип был сгенерирован.
 
+## Принятые решения
+
+- 2026-11-24: формат битвы — все против всех (игроки + боты, без NPC и уровней); управляющее
+  намерение как в прототипе (move, aim, switchTarget, fire), автоогонь и цель — на сервере.
+  Полная модель предметной области Engine — в описании DODGEPOINT-2 (Plane).
+- Тикеты: DODGEPOINT-1 (родитель), -2 Engine, -3 Proto, -4 Backend, -5 Frontend; цепочка blocked_by.
+  Тип Epic не создан — у MCP-аккаунта нет прав admin в проекте.
+
+## Реализация backend (2026-11-24)
+
+Proto и backend переведены на Dodgepoint; front и bot не тронуты (bot — отдельная задача
+DODGEPOINT-6, до неё не собирается на новых контрактах).
+
+- **proto**: `battle.proto` — `BattleObject` {player_ids, status, winner_id, created_at,
+  updated_at, finished_at, map, participants, projectiles, pickups}; `BattleIntent`
+  {move, aim, switch_target, fire}; enums `ParticipantState`, `WeaponKind`, `PickupKind`,
+  `TargetSwitch`. `board`, `last_move_at`, `cell_idx` удалены (`reserved`).
+  `engine.BattleMove`/`streaming.BattleMove` несут `BattleIntent`.
+- **engine**: домен по модели DODGEPOINT-2 (`src/domain/battle`: entities, VO, rules, operations,
+  services, events, фасад `BattleDomain` + `buildBattleOperations`). Тик-цикл `BattleTicker`
+  (`BATTLE_TICK_RATE`, dt = фактически прошедшее время, ≤ 0,25 с). Попадания проверяются по
+  отрезку, пройденному снарядом за шаг (иначе на 20 Гц снаряд проскакивает цель).
+  Рассылка полного `BattleObject` на каждом шаге (без записи в persistent-logger);
+  `engine.battle_updated` — на события жизненного цикла и heartbeat `BATTLE_UPDATED_HEARTBEAT`
+  (30 с), иначе battle-sweep (180 с) пометит идущую битву TimeOut. Срок намерения —
+  параметр сервера `BATTLE_INTENT_DURATION`. Бонусы — `BATTLE_PICKUP_SPAWN_INTERVAL` /
+  `BATTLE_PICKUP_MAX_COUNT` (0 отключает). Тесты домена: `battle.domain.spec.ts`.
+- **streaming**: `move` → engine с `intent`; закрытие сокета → `BattleDisconnect` (а не leave);
+  управляющие пакеты и снимки STARTED в persistent-logger не пишутся.
+- **battle**: история = итог + статистика участников; таблица `battle_participants`
+  (state, lives), `battles.finished_at`; миграция `20261124120000_dodgepoint_battle_result`.
+- **matchmaking**: размер битвы `MATCHMAKING_BATTLE_SIZE` (по умолчанию 2); `join` атомарный
+  raw SQL, MATCHED при наборе battleSize.
+
+Проверка: typecheck engine/streaming/battle/matchmaking/gateway/orchestration/auth/profile на
+новых контрактах; jest engine. Запуск на окружении не проводился.
+
+Для локального typecheck: prisma-клиент общий для всех сервисов (`node_modules/.prisma`), поэтому
+`prisma generate` нужно запускать для сервиса прямо перед его `tsc`; в pnpm-сторе
+`@shared/persistent-logger` может не быть `dist` — скопировать из `shared/persistent-logger/dist`.
+
+## Бесконечная арена и добор (2026-11-24, решения пользователя)
+
+- matchmaking держит очередь неполных битв: CREATED (набирается) и MATCHED (идёт в engine).
+  Размер комнаты `MATCHMAKING_BATTLE_SIZE` (X), старт при `MATCHMAKING_BATTLE_START_SIZE` (2).
+  `battles.active_player_ids` — кто сейчас в битве; ушедшие (LEFT/ELIMINATED) вычитаются по
+  `engine.battle_updated`, битва снова неполная. Повторный вход в ту же битву запрещён
+  (`player_ids`). Миграция `20261124130000_battle_active_players`.
+- Добор в идущую битву: matchmaking → orchestration `JoinBattle` → engine `Join` (unary gRPC).
+  Если engine не принял — вход в matchmaking откатывается.
+- engine: битва стартует сразу при создании (подтверждения старта и таймера старта нет);
+  добавленный участник входит сразу с неуязвимостью `BATTLE_PARTICIPANT_SPAWN_INVULNERABILITY`;
+  выбывание = уход; битва завершается, когда активных участников 0, победителя нет.
+- bot: простой пилот (`src/domain/battle/services/bot-pilot.ts`), намерения раз в 100 мс напрямую
+  в WebSocket (не через pg-boss); подключается через `connect_bot` → Init с battleId.
+- front: `lib/features/game` — сетевой клиент: `BattleChannel` (WS streaming), снимки →
+  `BattleView` → Flame (экстраполяция между снимками только визуально), `IntentSender` шлёт
+  намерения раз в 100 мс, пока есть ввод. Локальная симуляция `GameSession` удалена.
+  `docs/game-prototype-requirements.md` во front описывает старый офлайн-прототип.
+
 ## Архитектурные риски миграции
 
 - Нет серверной непрерывной симуляции — её придётся строить в engine с нуля.
