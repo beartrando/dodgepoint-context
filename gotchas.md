@@ -21,6 +21,21 @@
 - `make migrate` внутри контейнера: `docker compose exec -w ... npx prisma migrate dev` —
   интерактивная команда, в CI не подходит (для прода — `prod-migrate`).
 
+## Google Play
+
+- Play Developer API не создаёт приложения: первоначальное создание package и
+  формы App content — только руками (чеклист `services/front/docs/google-play-setup.md`).
+- `404 Package not found` от API = «приложения нет» **или** «service account не
+  выдан в Play Console» — различить можно только по консоли.
+- `r0adkll/upload-google-play` читает release notes **только** из файлов
+  `whatsnew-<LOCALE>` непосредственно в `whatsNewDirectory` (рекурсивно и с
+  другими именами — нет); в deploy.yml готовится `whatsnew/` из
+  `release-notes/<locale>/default.txt`.
+- `secret/set_secrets_for_front_services.pl` нацелен на старое репо
+  `beartrando/tic-tac-toe-front` (нужно `beartrando/dodgepoint-front`).
+- Секреты GitHub и локальный ключ: `secret/keys/googlePlay/google-play-key.json`
+  (service account со старым именем `tictactoy-deploy@...`).
+
 ## Процесс
 
 - Свежий клон: `docs/context` пуст — сначала восстанавливается/инициализируется вручную.
@@ -31,3 +46,13 @@
   `pnpm --filter <svc> build` падает на отсутствующих типах (напр. `TracedBattle`, `PrismaClient`).
 - `shared/elastic` — обычный workspace-пакет (не субмодуль), создан локально; отдельный
   репозиторий/субмодуль `beartrando/elastic` пока не заведён.
+
+## Наблюдаемость
+
+- До 2026-11-25 Tempo на `10.100.0.1` публиковал только `:3200`, OTLP-порты `4317/4318`
+  не были проброшены — трейсы сервисов молча терялись (метрики шли, т.к. Prometheus
+  принимает OTLP на уже проброшенном `:9090`). Исправлено в `platform/infra`.
+- Каждый управляющий пакет порождает спаны (`ws.battle.request`, `grpc.engine.send`,
+  `ws.battle.send` в боте) — при ~10 пакетах/с на игрока это основной объём трейсов в Tempo.
+- Метрики OTel попадают в Prometheus с переводом имён: точки → `_`, суффикс единицы
+  (`ms` → `_milliseconds`, `By` → `_bytes`), у монотонных счётчиков — `_total`.

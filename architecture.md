@@ -47,6 +47,38 @@
   и `response` (как обработано: `success`, `terminated`, `battle`, `error`). Запись
   fire-and-forget: ошибка ES только логируется и не ломает операцию.
 
+## Наблюдаемость и сетевая телеметрия
+
+- Стек мониторинга — на хосте `10.100.0.1` (он же `192.168.31.175` по ssh), репозиторий
+  `platform/infra` (`docker-compose.yml.dev.dist` / `docker-compose.yml.dist`): Prometheus
+  (`:9090`, OTLP write receiver), Tempo (`:3200` API, `:4317/:4318` OTLP), Grafana
+  (`grafana.beartrando.org`, provisioning из `platform/infra/services/observability/grafana`).
+- Сервисы шлют OTLP напрямую (`@shared/otel`): в docker-compose `extra_hosts`
+  `prometheus`/`tempo` → `10.100.0.1`. Job в Prometheus = `service.name` (`dodgepoint-<svc>`).
+  Локальный `opentelemetry-collector` из docker-compose сервисами не используется.
+- Сетевая телеметрия — у каждого участка своя, участки смотрятся независимо
+  (время между машинами не сравнивается):
+  - **front** копит измерения (`features/game/infrastructure/telemetry/network_telemetry.dart`)
+    и раз в 10 с шлёт `streaming.ClientTelemetry` по тому же WebSocket; streaming публикует
+    их как метрики отдельного сервиса `dodgepoint-front` (`createServiceMeter`), метки
+    `platform`, `app_version` (значения ограничены — защита от кардинальности);
+  - **bot** — те же метрики `client.*` от своего имени (`dodgepoint-bot`), эталон без мобильной сети;
+  - **streaming** — `streaming.ws.*` (клиенты ↔ streaming), `streaming.engine.*`
+    (streaming ↔ engine), `streaming.forward.duration`;
+  - **engine** — `engine.tick.*`, `engine.move.*`, `engine.snapshot.*`, `engine.stream.*`.
+- Механизмы в proto: `BattleMove.seq` (номер намерения в рамках соединения → пропуски
+  по разрывам), `BattleObject.tick` (номер шага симуляции → пропущенные снимки; 0 — снимок
+  не с шага), `BattleResponse.pong` (эхо ping клиента → RTT по часам клиента).
+  Клиент шлёт ping раз в 1 с. Интервалы длиннее 1 с считаются паузой и в гистограммы не идут.
+- Только агрегаты по сервису, без разбивки по битвам/игрокам.
+- Дашборд: `services/observability/grafana/dashboards/dodgepoint-network.json`
+  (uid `dodgepoint-network`, datasource uid `prometheus`).
+  Выкладка: `make grafana-dashboards-publish` (`tools/grafana.mk` →
+  `tools/grafana/publish-dashboards.sh`) — создаёт/обновляет дашборды через HTTP API Grafana
+  (`GRAFANA_URL`, по умолчанию `https://grafana.beartrando.org`) в папке `Dodgepoint`
+  (uid `dodgepoint`); доступ — `GRAFANA_TOKEN` (service account, Editor) или
+  `GRAFANA_USER`/`GRAFANA_PASSWORD`. В provisioning `platform/infra` дашборды проекта не кладутся.
+
 ## Шаблон сервиса (Node/TS)
 
 ```

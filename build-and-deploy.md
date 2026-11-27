@@ -19,6 +19,7 @@
 | `reset-db` / `reset-kafka` | сброс volume + миграции |
 | `artifacts-drop` | удаление node_modules, dist, tsconfig.tsbuildinfo |
 | `fix-eof` | нормализация концов файлов (LF, один на конце) |
+| `play-build` / `play-status` / `play-release-wait` / `play-listing-sync` / `play-testers-sync` | Google Play Developer API CLI (`tools/play-publish`, см. `google-play.md`) |
 
 Git-команды (make/git.mk) — см. `workflow-and-git.md`.
 
@@ -41,6 +42,10 @@ Git-команды (make/git.mk) — см. `workflow-and-git.md`.
 `build-and-push`, `deploy-gke`, `deploy-ssh-k8s`, `deploy-docker-compose`,
 `promote-dev-to-uat`, `promote-uat-to-prod`, `cleanup-registry`, `prune-docker-artifacts`.
 Образы: `ghcr.io/temenb/<service>`, теги: `dev`/`uat`/`prod`, `predeploy` — для миграций.
+
+Мобильный релиз (фронт): `services/front/.github/workflows/deploy.yml` — сборка AAB
+и публикация в Google Play с verify-шагом через `tools/play-publish`
+(см. `google-play.md`).
 
 ## Проверки
 

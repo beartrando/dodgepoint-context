@@ -15,6 +15,7 @@
 - `build-and-deploy.md` — сборка, запуск, миграции, тесты, k8s, CI/CD
 - `workflow-and-git.md` — workflow AI-агента, конвенции git, make-команды для git
 - `gotchas.md` — обнаруженные особенности и баги, влияющие на работу
+- `google-play.md` — публикация в Google Play: релизы, CLI `tools/play-publish`, CD-верификация
 - `dodgepoint-migration.md` — исследование перед миграцией Tic-Tac-Toe → Dodgepoint (потоки, контракты, риски)
 
 ## Сопутствующие репозитории (субмодули)
