@@ -56,3 +56,15 @@
   `ws.battle.send` в боте) — при ~10 пакетах/с на игрока это основной объём трейсов в Tempo.
 - Метрики OTel попадают в Prometheus с переводом имён: точки → `_`, суффикс единицы
   (`ms` → `_milliseconds`, `By` → `_bytes`), у монотонных счётчиков — `_total`.
+
+- `opentelemetry-collector` в compose не удалять: это заглушка, которая принимает телеметрию через алиасы
+  `tempo`/`prometheus` в сети `backend`, чтобы сервисы не падали с ошибками, когда Tempo/Prometheus
+  платформы (`10.100.0.1`) недоступны. Exporter сейчас `debug`, данные дальше не уходят. Учти, что
+  `extra_hosts: tempo/prometheus:10.100.0.1` у сервиса перебивает алиас, и такой сервис ходит мимо заглушки.
+
+## Postgres вынесен из compose (2026-11-27)
+
+Локальные `postgres`/`pgbouncer` убраны из `docker-compose.yml.dist`. Сервисы ходят во внешний
+postgres на `10.100.0.1:5432` (WireGuard `wg0`) через `extra_hosts: postgres:10.100.0.1`;
+`DATABASE_URL=...@postgres:5432/dodgepoint_<svc>`. pgbouncer на хосте нет — `depends_on: pgbouncer`
+ломает `docker compose` ("depends on undefined service").

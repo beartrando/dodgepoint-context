@@ -71,7 +71,7 @@
   не с шага), `BattleResponse.pong` (эхо ping клиента → RTT по часам клиента).
   Клиент шлёт ping раз в 1 с. Интервалы длиннее 1 с считаются паузой и в гистограммы не идут.
 - Только агрегаты по сервису, без разбивки по битвам/игрокам.
-- Дашборд: `services/observability/grafana/dashboards/dodgepoint-network.json`
+- Дашборд: `services/infra/grafana/dashboards/dodgepoint-network.json`
   (uid `dodgepoint-network`, datasource uid `prometheus`).
   Выкладка: `make grafana-dashboards-publish` (`tools/grafana.mk` →
   `tools/grafana/publish-dashboards.sh`) — создаёт/обновляет дашборды через HTTP API Grafana
