@@ -53,8 +53,8 @@
   `platform/infra` (`docker-compose.yml.dev.dist` / `docker-compose.yml.dist`): Prometheus
   (`:9090`, OTLP write receiver), Tempo (`:3200` API, `:4317/:4318` OTLP), Grafana
   (`grafana.beartrando.org`, provisioning из `platform/infra/services/observability/grafana`).
-- Сервисы шлют OTLP напрямую (`@shared/otel`): в docker-compose `extra_hosts`
-  `prometheus`/`tempo` → `10.100.0.1`. Job в Prometheus = `service.name` (`dodgepoint-<svc>`).
+- Сервисы шлют OTLP напрямую (`@shared/otel`): в docker-compose `extra_hosts: *platform-hosts`
+  (якорь `x-platform-hosts`: `prometheus`/`tempo`/... → `10.100.0.1`). Job в Prometheus = `service.name` (`dodgepoint-<svc>`).
   Локальный `opentelemetry-collector` из docker-compose сервисами не используется.
 - Сетевая телеметрия — у каждого участка своя, участки смотрятся независимо
   (время между машинами не сравнивается):

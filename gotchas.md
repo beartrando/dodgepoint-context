@@ -62,9 +62,12 @@
   платформы (`10.100.0.1`) недоступны. Exporter сейчас `debug`, данные дальше не уходят. Учти, что
   `extra_hosts: tempo/prometheus:10.100.0.1` у сервиса перебивает алиас, и такой сервис ходит мимо заглушки.
 
-## Postgres вынесен из compose (2026-11-27)
+## Платформа на 10.100.0.1: только имена хостов (2026-11-28)
 
-Локальные `postgres`/`pgbouncer` убраны из `docker-compose.yml.dist`. Сервисы ходят во внешний
-postgres на `10.100.0.1:5432` (WireGuard `wg0`) через `extra_hosts: postgres:10.100.0.1`;
-`DATABASE_URL=...@postgres:5432/dodgepoint_<svc>`. pgbouncer на хосте нет — `depends_on: pgbouncer`
-ломает `docker compose` ("depends on undefined service").
+Postgres и pgbouncer вынесены из compose на хост платформы `10.100.0.1` (WireGuard `wg0`), туда же
+смотрят kafka, elasticsearch, prometheus, tempo. В конфигах (`.env*`, дефолты в `src`) IP не пишем,
+только имена: `kafka:9092`, `postgres:5432`, `pgbouncer:6432`, `http://elasticsearch:9200`, `http://tempo:4318`,
+`http://prometheus:9090`. Имена резолвятся через общий якорь `x-platform-hosts` в начале каждого
+docker-compose (`*.dist`, `docker-compose.yml`), сервисы подключают его через `extra_hosts: *platform-hosts`.
+Новый хост платформы добавлять в якорь, а не в отдельные сервисы. Локальных `postgres`/`pgbouncer` в compose нет,
+`depends_on: pgbouncer` ломает `docker compose` ("depends on undefined service").
