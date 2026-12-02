@@ -100,8 +100,8 @@ DODGEPOINT-6, до неё не собирается на новых контра
   управляющие пакеты и снимки STARTED в persistent-logger не пишутся.
 - **battle**: история = итог + статистика участников; таблица `battle_participants`
   (state, lives), `battles.finished_at`; миграция `20261124120000_dodgepoint_battle_result`.
-- **matchmaking**: размер битвы `MATCHMAKING_BATTLE_SIZE` (по умолчанию 2); `join` атомарный
-  raw SQL, MATCHED при наборе battleSize.
+- **matchmaking**: размер битвы `MATCHMAKING_BATTLE_SIZE` (по умолчанию 20, с DODGEPOINT-9; было 2);
+  `join` атомарный raw SQL, MATCHED при наборе `MATCHMAKING_BATTLE_START_SIZE`.
 
 Проверка: typecheck engine/streaming/battle/matchmaking/gateway/orchestration/auth/profile на
 новых контрактах; jest engine. Запуск на окружении не проводился.
@@ -113,12 +113,20 @@ DODGEPOINT-6, до неё не собирается на новых контра
 ## Бесконечная арена и добор (2026-11-24, решения пользователя)
 
 - matchmaking держит очередь неполных битв: CREATED (набирается) и MATCHED (идёт в engine).
-  Размер комнаты `MATCHMAKING_BATTLE_SIZE` (X), старт при `MATCHMAKING_BATTLE_START_SIZE` (2).
+  Размер комнаты `MATCHMAKING_BATTLE_SIZE` (по умолчанию 20), старт при `MATCHMAKING_BATTLE_START_SIZE` (2).
   `battles.active_player_ids` — кто сейчас в битве; ушедшие (LEFT/ELIMINATED) вычитаются по
   `engine.battle_updated`, битва снова неполная. Автоподбор (без battleId) ведёт только в битвы,
   где игрок ещё не был (`player_ids`); вернуться в ту же битву можно по battleId (с 2026-11-27). Миграция `20261124130000_battle_active_players`.
 - Добор в идущую битву: matchmaking → orchestration `JoinBattle` → engine `Join` (unary gRPC).
   Если engine не принял — вход в matchmaking откатывается.
+- Размер комнаты 20 (DODGEPOINT-9, 2026-12-02): игрок без battleId входит в самую старую неполную
+  битву, в том числе в идущую. Создание новой битвы сериализовано `pg_advisory_xact_lock`
+  (`createIfNoIncomplete`): два одновременных Init при пустой очереди попадают в одну битву.
+  Отказ в создании не считается неудачным входом (лимит раундов `MAX_ROUNDS`), поэтому при всплеске
+  игроки не разбегаются по одиночным битвам. front показывает `WaitingPanel` (и вызывает бота)
+  только для CREATED; при входе в идущую битву (ответ MATCHED) показывается спиннер до STARTED от engine.
+  На арене 2000×2000 при `spawnMinDistance` 400 помещается примерно 10–12 участников, дальше
+  `SpawnPointResolver` берёт самую дальнюю из 30 точек.
 - engine: битва стартует сразу при создании (подтверждения старта и таймера старта нет);
   добавленный участник входит сразу с неуязвимостью `BATTLE_PARTICIPANT_SPAWN_INVULNERABILITY`
   (с DODGEPOINT-7 = 0);

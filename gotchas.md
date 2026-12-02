@@ -71,3 +71,11 @@ Postgres и pgbouncer вынесены из compose на хост платфор
 docker-compose (`*.dist`, `docker-compose.yml`), сервисы подключают его через `extra_hosts: *platform-hosts`.
 Новый хост платформы добавлять в якорь, а не в отдельные сервисы. Локальных `postgres`/`pgbouncer` в compose нет,
 `depends_on: pgbouncer` ломает `docker compose` ("depends on undefined service").
+
+## Env-файлы на сервере docker-compose деплоя
+
+Деплой (`.github/workflows/deploy-docker-compose.yml`) запускает сервисы с `./services/.env.<service>` на сервере.
+Эти файлы не в репозитории и сами не обновляются при смене `.env.dist`/дефолтов в коде: переменная, оставшаяся
+в серверном env, перебивает новый дефолт. Пример: `BATTLE_PARTICIPANT_SPAWN_INVULNERABILITY=0` в
+`services/.env.engine` выключал неуязвимость при появлении после смены дефолта на 5 (2026-12-01).
+При изменении дефолта параметра — проверить/обновить серверный env.
