@@ -117,8 +117,8 @@ DODGEPOINT-6, до неё не собирается на новых контра
   `battles.active_player_ids` — кто сейчас в битве; ушедшие (LEFT/ELIMINATED) вычитаются по
   `engine.battle_updated`, битва снова неполная. Автоподбор (без battleId) ведёт только в битвы,
   где игрок ещё не был (`player_ids`); вернуться в ту же битву можно по battleId (с 2026-11-27). Миграция `20261124130000_battle_active_players`.
-- Добор в идущую битву: matchmaking → orchestration `JoinBattle` → engine `Join` (unary gRPC).
-  Если engine не принял — вход в matchmaking откатывается.
+- ~~Добор: matchmaking → orchestration `JoinBattle` → engine `Join`~~ — заменён 2026-12-03
+  (см. «BattleObject / BattleProperties»): добор идёт через `matchmaking.matched`, отката нет.
 - Размер комнаты 20 (DODGEPOINT-9, 2026-12-02): игрок без battleId входит в самую старую неполную
   битву, в том числе в идущую. Создание новой битвы сериализовано `pg_advisory_xact_lock`
   (`createIfNoIncomplete`): два одновременных Init при пустой очереди попадают в одну битву.
@@ -222,3 +222,78 @@ DODGEPOINT-6, до неё не собирается на новых контра
 - Визуальная линза (сжатие пространства сбоку от линии «игрок → цель» и позади игрока)
   была реализована во front и убрана по решению пользователя. Кода и настройки `lensEnabled`
   больше нет; круглая арена, вращающийся вид и вид «север вверху» остались.
+
+## BattleObject / BattleProperties (2026-12-03, решения пользователя)
+
+Без обратной совместимости. Тикетов не заводили (указание пользователя).
+
+- **proto**:
+  - `battle.BattleObject` — результат engine, идёт по streaming: id, status, tick, participants,
+    projectiles, pickups (остальные номера reserved).
+  - `battle.BattleProperties` — редко меняющиеся данные, идут через gateway: id, status,
+    player_ids, bot_ids (поле есть, заполняется в DODGEPOINT-10), map, created_at, finished_at.
+    Рождаются в matchmaking, map добавляет engine.
+  - `winner_id` удалён, в engine внутреннего winnerId тоже нет.
+  - battle: `GetProperties`, `FindActiveProperties{profile_id, battle_id}`.
+  - matchmaking: `Init → BattlePropertiesResponse`; Touch удалён; Kafka-сообщение
+    `BattleMatched{battle: BattleProperties, joined_player_ids}`.
+  - engine: Join и `create` удалены; ответ на start — `BattleStartResult{battle_id, profile_id, accepted}`
+    только в тот stream, откуда пришёл start.
+  - streaming: `init`/`connect_bot` удалены; ответ `start: BattleStartResult{battle_id, accepted}`.
+  - orchestration: только `Proxy`.
+- **Клиентский поток** (front и bot одинаково):
+  1. HTTP `POST /battle/init {battleId?}`. orchestration сначала спрашивает battle
+     (`FindActiveProperties`: идущая битва, где игрок ACTIVE), потом matchmaking `Init`.
+     Кеш перед battle — отдельная задача, не сделан.
+  2. Пока CREATED, init повторяется раз в секунду. Это heartbeat очереди: matchmaking
+     touch-ит очередь, `queueTtl` 10 с, sweep 5 с.
+  3. MATCHED/STARTED: раз в секунду `GET /battle/getProperties?battleId`, и до боя, и во время.
+     Когда в свойствах есть map, клиент шлёт WS `start{battleId}`. Отказ — повтор через 1 с;
+     после 10 отказов — снова init.
+  4. Бот: `POST /battle/connectBot {battleId}` → Kafka `bot.connecting-request {battleId}`.
+     Выход из очереди или до подключения — `POST /battle/leave` → matchmaking Leave.
+     Выход из идущей битвы — WS `leave`.
+- **engine**:
+  - `matchmaking.matched`: битвы нет — создаётся и стартует; есть — joined принимаются (admit).
+  - Принятый игрок попадает в `pending`. Он не виден в снимках (`visibleParticipants`) и становится
+    участником по своему `BattleStart`.
+  - Не подключился за `BATTLE_PARTICIPANT_START_TIMEOUT` (30 с) или ушёл → запись LEFT,
+    matchmaking освобождает место.
+  - Битва завершается, когда нет ни активных, ни pending.
+  - Свойства публикуются в `engine.battle_properties` раз в `BATTLE_PROPERTIES_INTERVAL` (1 с)
+    и при завершении. `restore` перезапускает отсчёт для pending.
+- **battle**:
+  - `matchmaking.matched` → создать битву со свойствами, если её нет.
+  - `engine.battle_properties` → свойства с приоритетом статусов.
+  - `engine.battle_updated` → статус и участники.
+  - Миграция `20261203170000_battle_properties`: drop winner_id; bot_ids, map_width, map_height;
+    индекс `battle_participants(profile_id, state)`.
+  - `Get`/`GetMany` → BattleObject (id, status, participants).
+- **streaming**:
+  - Удалены init, connectBot, queue-heartbeat, matchmaking-клиент и Leave в matchmaking при разрыве.
+  - `BattleStartRegistry` хранит неотвеченные start (ttl 10 с). Ответ engine → `subscribeBattle`,
+    если принят, и `BattleStartResult` в сокет.
+- **orchestration**: `BattleController` + маршруты `/battle/{init,get,getProperties,connectBot,leave}`;
+  клиенты matchmaking и battle. JoinBattle, engine-клиент и `SERVICE_ENGINE_URL` удалены.
+- **bot**: `ConnectToBattleUseCase` — init/start/retry по HTTP и WS. Если init вернул другую битву
+  (свою уже закрыли), бот уходит из новой очереди. Лимиты: 60 опросов очереди и 5 повторных init.
+  Карта — из свойств (после accepted — `getProperties`). Ветка READY удалена.
+- **front**:
+  - `BattleClient` (HTTP), `BattleJoinFlow` (`presentation/battle_join_flow.dart`) — стадии
+    searching/queued/connecting/joined/cancelled.
+  - Карта снимка берётся из `BattleChannel.properties`.
+  - Поправка часов неуязвимости по `updated_at` убрана: поля больше нет.
+- **env/k8s**:
+  - engine: `MESSAGE_PRODUCER_TOPIC_BATTLE_PROPERTIES`, `BATTLE_PROPERTIES_INTERVAL`,
+    `BATTLE_PARTICIPANT_START_TIMEOUT`;
+  - battle: consumer-топики `engine.battle_properties`, `matchmaking.matched`;
+  - orchestration: `SERVICE_MATCHMAKING_URL`, `MESSAGE_PRODUCER_TOPIC_BOT_CONNECTING_REQUEST`;
+  - streaming: убраны `SERVICE_MATCHMAKING_URL`, bot-producer, `MATCHMAKING_QUEUE_HEARTBEAT`.
+- **Проверено**: tsc и jest во всех серверных сервисах (matchmaking 22, engine 62, battle 21,
+  orchestration 6, streaming 33, bot 28, gateway 20), flutter analyze и test (26).
+- **Не проверено**: реальные Postgres/Kafka/Redis, миграция на живой БД, UAT, gateway-прокси
+  для новых маршрутов и query-параметров.
+- **Риски**:
+  - битва, пересозданная после завершения запоздалым matched, принимается;
+  - matchmaking Leave для MATCHED-битвы не освобождает pending-место сразу, это делает
+    startTimeout (30 с).

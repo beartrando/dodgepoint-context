@@ -13,10 +13,10 @@
 | gateway | dodgepoint-gateway | — | HTTP 9090, gRPC 50051 | единый вход; HTTP API, прокси, агрегация health |
 | auth | dodgepoint-auth | kafka, pgbouncer | gRPC 50051 | сессии/токены: Logout, RefreshTokens, AnonymousSignIn, Get |
 | profile | dodgepoint-profile | kafka, pgbouncer | 50051 | профили: GetByUser, Get, GetOrCreate |
-| orchestration | dodgepoint-orchestration | kafka, pgbouncer | 50051 | оркестрация сценариев, rpc Proxy |
-| battle | dodgepoint-battle | kafka, pgbouncer | 50051 | бои: Get, GetMany, Leave |
+| orchestration | dodgepoint-orchestration | kafka, pgbouncer | 50051 | оркестрация сценариев, rpc Proxy; HTTP-маршруты /auth, /profile, /battle (init, get, getProperties, connectBot, leave) |
+| battle | dodgepoint-battle | kafka, pgbouncer | 50051 | бои: Get/GetMany (BattleObject), GetProperties, FindActiveProperties |
 | engine | dodgepoint-engine | kafka, pgbouncer, redis | 50051 | движок игры, bidi-стрим BattleChannel |
-| matchmaking | dodgepoint-matchmaking | kafka, pgbouncer | 50051 | баттлы: Init (создание/join, матчинг), владеет battles в БД matchmaking (issue #75, выделен из battle) |
+| matchmaking | dodgepoint-matchmaking | kafka, pgbouncer | 50051 | баттлы: Init (очередь/heartbeat/добор → BattleProperties), Leave; Kafka matchmaking.matched, владеет battles в БД matchmaking (issue #75, выделен из battle) |
 | bot | dodgepoint-bot | pgbouncer | 50051 | бот-игрок |
 | streaming | dodgepoint-streaming | — | HTTP 8080 | стриминг данных клиентам |
 | front | dodgepoint-front | — | — | Flutter-клиент |
