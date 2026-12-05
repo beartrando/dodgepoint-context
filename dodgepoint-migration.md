@@ -231,7 +231,8 @@ DODGEPOINT-6, до неё не собирается на новых контра
   - `battle.BattleObject` — результат engine, идёт по streaming: id, status, tick, participants,
     projectiles, pickups (остальные номера reserved).
   - `battle.BattleProperties` — редко меняющиеся данные, идут через gateway: id, status,
-    player_ids, bot_ids (поле есть, заполняется в DODGEPOINT-10), map, created_at, finished_at.
+    player_ids, bot_ids, map, created_at, finished_at, active_player_ids (bot_ids и
+    active_player_ids — см. «Признак бота и выход ботов»).
     Рождаются в matchmaking, map добавляет engine.
   - `winner_id` удалён, в engine внутреннего winnerId тоже нет.
   - battle: `GetProperties`, `FindActiveProperties{profile_id, battle_id}`.
@@ -297,3 +298,47 @@ DODGEPOINT-6, до неё не собирается на новых контра
   - битва, пересозданная после завершения запоздалым matched, принимается;
   - matchmaking Leave для MATCHED-битвы не освобождает pending-место сразу, это делает
     startTimeout (30 с).
+
+## Признак бота и выход ботов (2026-12-04, DODGEPOINT-10, DODGEPOINT-11, решения пользователя)
+
+- **proto**: `battle.ParticipantType {UNSPECIFIED, BOT}`; `matchmaking.BattleInitRequest.type`;
+  `BattleProperties.active_player_ids = 8`. Смыслы полей свойств:
+  - `player_ids` — все, кто когда-либо входил (история, не меняется);
+  - `bot_ids` — все боты, когда-либо входившие;
+  - `active_player_ids` — кто сейчас в битве: принятые (в том числе ещё не подключившиеся) и
+    подключившиеся, без вышедших и выбывших. Тот же смысл, что `activePlayerIds` в matchmaking.
+  `BattleParticipant.type` в снимке не добавляли; фронт ботов не знает.
+- **Путь признака**: bot `POST /battle/init {battleId, type: "PARTICIPANT_TYPE_BOT"}` →
+  orchestration (`participantType`: строка или число, неизвестное → UNSPECIFIED) → matchmaking
+  `Init(type)` → `battles.bot_ids` (миграция `20261204120000_battle_bot_ids`; бот дописывается при
+  создании битвы и при входе, без дублей) → `bot_ids` и `active_player_ids` в ответе Init и в
+  `matchmaking.matched` → engine. Признаку доверяем. Если orchestration нашёл идущую битву в
+  battle (`FindActiveProperties`), matchmaking не вызывается — бот туда уже записан.
+- **engine**: `BattleEntity.botIds` (объединение по всем `matchmaking.matched`, порядок старта и
+  добора не гарантирован; хранится в Redis, старые снимки без поля → `[]`);
+  `BattleEntity.activePlayerIds()` = активные участники + pending. Оба поля — в
+  `engine.battle_properties`.
+- **battle**: колонка `active_player_ids` (миграция `20261204120000_battle_active_player_ids`),
+  пишется из `matchmaking.matched` (создание) и `engine.battle_properties` (перезапись), отдаётся
+  в свойствах.
+- **Выход ботов (решает бот, engine не менялся — битва завершается, когда участников 0)**:
+  - `HumanlessLeaveUseCase`: пока бот в битве (с первого снимка STARTED), раз в
+    `BOT_PROPERTIES_POLL_INTERVAL` (1 с) — `GET /battle/getProperties`;
+  - «остались только боты» — каждый из `active_player_ids` есть в `bot_ids` (пустой список тоже);
+  - бот уходит, только если люди в битве уже были (кто-то не из `bot_ids` был среди активных)
+    и их нет `BOT_HUMANLESS_LEAVE_DELAY` (60 с) подряд; отсчёт идёт от первого опроса без людей,
+    человек среди активных сбрасывает его; выбывания и возвраты самого бота отсчёт не трогают;
+  - истекло — `LeaveBattleUseCase`: WS `leave` один раз, бот битвой больше не управляет и не
+    возвращается (запланированный возврат отменяется);
+  - наблюдение прекращается при терминальном статусе в свойствах или снимке;
+  - прежнее правило «ушёл, оставшись один в снимке» удалено.
+  - Отключившийся человек остаётся в `active_player_ids` до `disconnectTimeout`; выбывший
+    единственный человек может вернуться, пока боты ждут; matchmaking битву с одними ботами
+    по-прежнему добирает людьми.
+- **env/k8s**: bot — `BOT_HUMANLESS_LEAVE_DELAY=60`, `BOT_PROPERTIES_POLL_INTERVAL=1`
+  (`.env.dist`, configmap).
+- **Проверено**: tsc и jest (matchmaking 27, engine 68, battle 22, orchestration 9, bot 37),
+  tsc streaming и gateway, flutter analyze контрактов.
+- **Не проверено**: миграции на живой БД, реальные Kafka/Redis, UAT.
+- **Риски**: пока битв, начатых до выкладки, `bot_ids` пуст — бот считает себя человеком и из
+  них сам не уходит (engine завершит, когда все уйдут).
