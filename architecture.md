@@ -16,8 +16,8 @@
 | orchestration | dodgepoint-orchestration | kafka, pgbouncer | 50051 | оркестрация сценариев, rpc Proxy; HTTP-маршруты /auth, /profile, /battle (init, get, getProperties, connectBot, leave) |
 | battle | dodgepoint-battle | kafka, pgbouncer | 50051 | бои: Get/GetMany (BattleObject), GetProperties, FindActiveProperties |
 | engine | dodgepoint-engine | kafka, pgbouncer, redis | 50051 | движок игры, bidi-стрим BattleChannel |
-| matchmaking | dodgepoint-matchmaking | kafka, pgbouncer | 50051 | баттлы: Init (очередь/heartbeat/добор → BattleProperties; признак бота → bot_ids), Leave; Kafka matchmaking.matched, владеет battles в БД matchmaking (issue #75, выделен из battle) |
-| bot | dodgepoint-bot | pgbouncer | 50051 | бот-игрок; сообщает о себе при initBattle (type = BOT), сам уходит из битвы без людей через 60 с |
+| matchmaking | dodgepoint-matchmaking | kafka, pgbouncer | 50051 | баттлы: Init (очередь/heartbeat/добор → BattleProperties; признак бота → bot_ids), Leave; Kafka matchmaking.matched, bot.connecting-request ×10 при создании битвы человеком, bot.leave-request (битва без людей 60 с), владеет battles в БД matchmaking (issue #75, выделен из battle) |
+| bot | dodgepoint-bot | pgbouncer | 50051 | бот-игрок; сообщает о себе при initBattle (type = BOT), опрашивает свойства битвы; пул из 10 ботов (свои профили), входят в битву по bot.connecting-request {battleId, slot}, выходят по bot.leave-request |
 | streaming | dodgepoint-streaming | — | HTTP 8080 | стриминг данных клиентам |
 | front | dodgepoint-front | — | — | Flutter-клиент |
 
